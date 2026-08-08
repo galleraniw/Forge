@@ -195,24 +195,28 @@ for column, seconds in zip(buttons, [45, 60, 75, 120]):
         st.session_state.forge_timer_duration = seconds
         st.session_state.forge_timer_end = datetime.now() + timedelta(seconds=seconds)
 
-if st.session_state.forge_timer_end:
-    remaining = max(
-        0,
-        int((st.session_state.forge_timer_end - datetime.now()).total_seconds())
-    )
+@st.fragment(run_every="1s")
+def rest_timer():
+    timer_end = st.session_state.forge_timer_end
+    if timer_end is None:
+        st.caption("Choose 45, 60, 75, or 120 seconds to start the timer.")
+        return
+
+    remaining = max(0, int((timer_end - datetime.now()).total_seconds()))
     mins, secs = divmod(remaining, 60)
     st.metric("Time remaining", f"{mins:02d}:{secs:02d}")
     st.progress(remaining / max(1, st.session_state.forge_timer_duration))
-    if remaining == 0:
+
+    if remaining <= 0:
         st.success("Rest complete.")
         st.session_state.forge_timer_end = None
-    else:
-        st.caption("Tap Refresh Timer to update the countdown.")
-        if st.button("Refresh Timer"):
-            st.rerun()
-        if st.button("Stop Timer"):
-            st.session_state.forge_timer_end = None
-            st.rerun()
+        return
+
+    if st.button("Stop Timer", key="stop_rest_timer"):
+        st.session_state.forge_timer_end = None
+        st.rerun(scope="fragment")
+
+rest_timer()
 
 saved_today = query_df(
     """
